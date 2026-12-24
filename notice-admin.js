@@ -1,4 +1,4 @@
-import {isOfficeOwner} from './office-owner.js';
+import {isOfficeOwner} from './office-owner.js?v=235';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,doc,getDocFromServer,setDoc,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 export function mountNoticeManager(auth){
