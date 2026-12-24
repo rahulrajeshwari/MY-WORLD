@@ -85,7 +85,7 @@ Object.assign(translations,{"a.service-link[href=\"./game.html\"] b":["खेल
 function setLanguage(next){
 if(!['hi','en'].includes(next))return;lang=next;localStorage.setItem('myworld-lang',next);document.documentElement.lang=next;
 $('lang').textContent=next==='hi'?'हिंदी / EN':'English / HI';
-$('install').textContent=next==='hi'?'इंस्टॉल करें':'Install';
+$('install').textContent=next==='hi'?'ऐप इंस्टॉल करें':'Install App';
 if(document.querySelector('.hero h1'))document.querySelector('.hero h1').innerHTML=next==='hi'?'सब कुछ अब<br><em>MY WORLD</em> में':'Everything in<br><em>MY WORLD</em>';
 for(const [selector,values] of Object.entries(translations)){
 const el=document.querySelector(selector);if(!el)continue;
@@ -144,7 +144,31 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   addEventListener('online',checkUpdate);
   addEventListener('pageshow',checkUpdate);
 }
-let installPrompt=null;window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});$('install').addEventListener('click',async()=>{if(installPrompt){const prompt=installPrompt;installPrompt=null;await prompt.prompt();return}pop(lang==='hi'?'MY WORLD इंस्टॉल करें':'Install MY WORLD',lang==='hi'?'Android Chrome में मेनू (⋮) खोलकर Add to Home screen या Install app चुनें। iPhone Safari में Share → Add to Home Screen चुनें।':'In Android Chrome, open the menu (⋮) and choose Add to Home screen or Install app. On iPhone Safari, choose Share → Add to Home Screen.')});window.addEventListener('appinstalled',()=>{$('install').hidden=true});
+const installButton=$('install'),displayMode=window.matchMedia('(display-mode: standalone)');
+let installComplete=false,installBusy=false;
+function mwIsInstalled(){return installComplete||displayMode.matches||navigator.standalone===true}
+function mwUpdateInstall(){installButton.hidden=mwIsInstalled()}
+mwUpdateInstall();
+displayMode.addEventListener?.('change',mwUpdateInstall);
+window.addEventListener('appinstalled',()=>{installComplete=true;window.mwInstallEvent=null;mwUpdateInstall()});
+installButton.addEventListener('click',async()=>{
+  if(mwIsInstalled()||installBusy)return;
+  const prompt=window.mwInstallEvent;
+  if(prompt){
+    installBusy=true;installButton.disabled=true;window.mwInstallEvent=null;
+    try{
+      await prompt.prompt();
+      const choice=await prompt.userChoice;
+      if(choice.outcome==='accepted'){installComplete=true;mwUpdateInstall()}
+    }catch{pop(lang==='hi'?'MY WORLD इंस्टॉल करें':'Install MY WORLD',lang==='hi'?'इंस्टॉलेशन अभी उपलब्ध नहीं है। ऐप को Chrome में फिर खोलें।':'Installation is not available right now. Reopen the app in Chrome.')}
+    finally{installBusy=false;installButton.disabled=false}
+    return;
+  }
+  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  pop(lang==='hi'?'MY WORLD इंस्टॉल करें':'Install MY WORLD',ios?
+    (lang==='hi'?'iPhone Safari में Share से Add to Home Screen चुनें। iPhone वेबसाइट से सीधे इंस्टॉल करने की अनुमति नहीं देता।':'On iPhone Safari, choose Share and Add to Home Screen. iOS does not support a direct website installation prompt.'):
+    (lang==='hi'?'इस वेबसाइट को Android के Chrome में खोलें। ब्राउज़र इंस्टॉलेशन की अनुमति दे तो इसी बटन से सीधे इंस्टॉल होगा। पहले से इंस्टॉल होने पर होम स्क्रीन से MY WORLD खोलें।':'Open this site in Android Chrome or desktop Chrome / Edge. When browser installation is available, this button opens the native installer directly. If already installed, open MY WORLD from your home screen or apps.'));
+});
 
 // Informational RCoin value calculator. No wallet balance or issuance is simulated.
 const rcoinInput=document.getElementById('rcoin-input');
