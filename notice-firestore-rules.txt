@@ -1,12 +1,10 @@
 // Merge this match block inside your existing match /databases/{database}/documents.
 // Do not replace existing rules. Ensure no broad overlapping allow grants writes.
-// Assign the custom claim noticePublisher: true only to your owner Office account;
-// that account must also have officeAdmin: true. Preserve existing claims.
+// Only the designated Firebase Authentication UID can publish or remove notices.
 // Public data is intentionally readable without signing in; never include private data.
 match /mwNotices/current {
   function publisher() {
-    return request.auth != null && request.auth.token.officeAdmin == true
-      && request.auth.token.noticePublisher == true;
+    return request.auth != null && request.auth.uid == 'RqXjVXNtInRy4MxbIfvA78SBIuK2';
   }
   allow get: if true;
   allow list: if false;

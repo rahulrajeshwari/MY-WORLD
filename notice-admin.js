@@ -1,4 +1,5 @@
-import {onAuthStateChanged,getIdTokenResult} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import {isOfficeOwner} from './office-owner.js';
+import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,doc,getDocFromServer,setDoc,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 export function mountNoticeManager(auth){
  const $=id=>document.getElementById(id),root=$('notice-manager'),form=$('notice-form'),access=$('notice-access'),status=$('notice-status'),publish=$('notice-publish'),remove=$('notice-remove');
@@ -8,14 +9,14 @@ export function mountNoticeManager(auth){
  function preview(){const kind=$('notice-kind').value;$('notice-preview').dataset.kind=kind;$('notice-preview-title').textContent=$('notice-title').value||'Your notice title';$('notice-preview-message').textContent=$('notice-message').value||'Your message'}
  form.addEventListener('input',preview);form.addEventListener('change',preview);
  $('open-notice-manager').onclick=()=>root.scrollIntoView({behavior:'smooth',block:'start'});
- async function verify(){const u=auth.currentUser;if(!u)throw Error('Sign in required');const token=await getIdTokenResult(u,true);if(auth.currentUser?.uid!==u.uid||token.claims.officeAdmin!==true||token.claims.noticePublisher!==true)throw Error('Owner publisher permission required');return u}
+ async function verify(){const u=auth.currentUser;if(!isOfficeOwner(u))throw Error('Owner publisher permission required');return u}
  function explain(e){return e.code==='permission-denied'?'Firebase notice rules are not active, or owner publisher access is missing.':'Unable to complete request. Check connection and owner permission.'}
  onAuthStateChanged(auth,async u=>{
   const seq=++generation;permitted=false;live=false;busy=false;root.hidden=!u;form.hidden=true;form.reset();status.textContent='';preview();controls();if(!u)return;
   access.textContent='Checking owner publisher permission…';
   try{await verify();if(seq!==generation)return;const snap=await getDocFromServer(ref);if(seq!==generation)return;permitted=true;form.hidden=false;live=snap.exists();
    if(live){const v=snap.data();$('notice-kind').value=v.kind;$('notice-title').value=v.title;$('notice-message').value=v.message;access.textContent='A notice is currently visible on the customer Home screen.'}else access.textContent='No live notice. Write and publish one below.';preview();controls();
-  }catch(e){if(seq===generation)access.textContent=e.message==='Owner publisher permission required'?'Only the owner account with Notice Publisher permission can manage notices.':explain(e)}
+  }catch(e){if(seq===generation)access.textContent=e.message==='Owner publisher permission required'?'Only the designated MY WORLD owner account can manage notices.':explain(e)}
  });
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(!permitted||busy)return;const title=$('notice-title').value.trim(),message=$('notice-message').value.trim(),kind=$('notice-kind').value;
