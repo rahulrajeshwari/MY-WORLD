@@ -20,6 +20,23 @@ service cloud.firestore {
      && request.resource.data.name.matches('^[a-z0-9_]{4,24}$')
      && getAfter(/databases/$(database)/documents/mwUsernames/$(request.resource.data.name)).data.uid == uid;
  }
+ // Chat display profiles: only verified users can fetch a known profile; no public directory dump.
+ match /mwChatPublicProfiles/{uid} {
+   function validDp(p) {
+     return p is string && p.size() <= 140000
+       && (p == '' || p.matches('^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$')
+         || (p.size() <= 2048 && p.matches('^https://lh[0-9]+[.]googleusercontent[.]com/[A-Za-z0-9_/?=&.%+-]+$')));
+   }
+   allow get: if verified();
+   allow list, delete: if false;
+   allow create, update: if verified() && request.auth.uid == uid
+     && request.resource.data.keys().hasAll(['displayName','photo','updatedAt'])
+     && request.resource.data.keys().hasOnly(['displayName','photo','updatedAt'])
+     && request.resource.data.displayName is string
+     && request.resource.data.displayName.size() <= 80
+     && validDp(request.resource.data.photo)
+     && request.resource.data.updatedAt == request.time;
+ }
  match /mwChats/{room} {
  // Inbox query must be restricted to the requesting member and limited.
  allow list: if verified() && request.auth.uid in resource.data.members && request.query.limit != null && request.query.limit <= 30;
