@@ -128,19 +128,14 @@ if(!opened)window.location.href=url;
 
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   const sw=navigator.serviceWorker;
-  let previous=sw.controller, pending=false, reloading=false, lastActivity=Date.now(), reg, checking=false;
-  function safeReload(){
-    if(!pending||reloading||document.hidden||Date.now()-lastActivity<15000||document.querySelector('dialog[open]')||document.activeElement?.matches('input,textarea,select,[contenteditable=true]'))return;
-    reloading=true;location.reload();
-  }
-  for(const event of ['pointerdown','keydown','input','touchstart'])addEventListener(event,()=>{lastActivity=Date.now()},{passive:true});
-  sw.addEventListener('controllerchange',()=>{const next=sw.controller;if(previous&&next&&previous!==next){pending=true;}previous=next;});
+  // Download service worker updates without refreshing an active customer session.
+  // New pages and the next launch receive the updated files.
+  let reg,checking=false;
   async function checkUpdate(){if(!reg||checking||!navigator.onLine)return;checking=true;try{await reg.update()}catch{}finally{checking=false}}
   async function start(){try{reg=await sw.register('./sw.js',{updateViaCache:'none'});await checkUpdate()}catch{}}
   if(document.readyState==='complete')start();else addEventListener('load',start,{once:true});
   setInterval(()=>{if(!document.hidden)checkUpdate()},60000);
-  setInterval(safeReload,3000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkUpdate();safeReload()}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
   addEventListener('online',checkUpdate);
   addEventListener('pageshow',checkUpdate);
 }
