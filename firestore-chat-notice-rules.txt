@@ -5,6 +5,8 @@ service cloud.firestore {
  function member(room){return verified() && request.auth.uid in get(/databases/$(database)/documents/mwChats/$(room)).data.members;}
  match /mwUsernames/{name} {
  allow get: if verified();
+ // Verified users may discover registered User IDs, at most 10 per request.
+ allow list: if verified() && request.query.limit != null && request.query.limit <= 10;
  allow create: if verified() && name.matches('^[a-z0-9_]{4,24}$') && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
  }
  match /mwChats/{room} {
