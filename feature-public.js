@@ -23,7 +23,7 @@ function init(){
   if(['shop','orders'].includes(el.dataset.nav))return 'shopping';
   if(el.dataset.menu==='my-rewards')return 'rcoin-wallet';
   if(el.dataset.menu==='refer')return 'refer';
-  if(el.matches('a[href]')){const href=el.getAttribute('href');if(!href||href.startsWith('#'))return null;return routeFeature(href,location.href)}
+  if(el.matches('a[href]')){const href=el.getAttribute('href');if(!href)return null;try{const link=new URL(href,location.href),page=link.pathname.split('/').pop()||'index.html';if(link.origin===location.origin){if(page==='index.html'&&link.hash==='#shop')return 'shopping';if(page==='index.html'&&link.hash==='#help')return 'support';if(page==='rcoin-wallet.html'&&link.hash==='#refer')return 'refer'}}catch{}if(href.startsWith('#'))return null;return routeFeature(href,location.href)}
   return null;
  }
  const selector='a[href],button[data-service],button[data-nav],button[data-menu],#mw-notice,#rds-shopping-category,#shop,#all,#help,.partner,#mw-retailer-dashboard,#rcoin-share,#refer,#rds-whatsapp-optin,[data-mw-fc-hidden],[data-mw-fc-maintenance]';
