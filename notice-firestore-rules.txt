@@ -4,7 +4,7 @@
 // Public data is intentionally readable without signing in; never include private data.
 match /mwNotices/current {
   function publisher() {
-    return request.auth != null && request.auth.uid == 'RqXjVXNtInRy4MxbIfvA78SBIuK2';
+    return request.auth != null && request.auth.uid == '6diI20K493adj4QjSvBGb30fRpg1';
   }
   allow get: if true;
   allow list: if false;
