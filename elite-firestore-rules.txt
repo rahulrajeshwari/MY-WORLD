@@ -1,0 +1,34 @@
+// MY WORLD ELITE — merge only these match blocks inside the existing
+// match /databases/{database}/documents. Do NOT replace existing rules.
+// Test in Firebase Rules Playground/emulator; never enable a general allow rule.
+match /mwEliteConfig/default {
+  function admin() { return request.auth != null && request.auth.token.email_verified == true && request.auth.token.admin == true; }
+  function tier(t) { return t is map && t.keys().hasOnly(['min','rate']) && t.keys().hasAll(['min','rate']) && t.min is int && t.min >= 0 && t.min <= 100000000 && t.rate is number && t.rate >= 1 && t.rate <= 10; }
+  allow get: if request.auth != null;
+  allow create, update: if admin() && request.resource.data.keys().hasOnly(['tiers'])
+    && request.resource.data.tiers is list && request.resource.data.tiers.size() == 5
+    && tier(request.resource.data.tiers[0]) && tier(request.resource.data.tiers[1])
+    && tier(request.resource.data.tiers[2]) && tier(request.resource.data.tiers[3])
+    && tier(request.resource.data.tiers[4]) && request.resource.data.tiers[0].min == 0
+    && request.resource.data.tiers[1].min > request.resource.data.tiers[0].min
+    && request.resource.data.tiers[2].min > request.resource.data.tiers[1].min
+    && request.resource.data.tiers[3].min > request.resource.data.tiers[2].min
+    && request.resource.data.tiers[4].min > request.resource.data.tiers[3].min;
+  allow list, delete: if false;
+}
+match /mwEliteOffers/{offerId} {
+  function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+  function admin() { return verified() && request.auth.token.admin == true; }
+  function recipient() { return verified() && exists(/databases/$(database)/documents/mwCustomerIds/$(request.auth.uid)) && resource.data.customerNumber == get(/databases/$(database)/documents/mwCustomerIds/$(request.auth.uid)).data.number; }
+  allow get, list: if admin() || recipient();
+  allow create: if admin()
+    && request.resource.data.keys().hasAll(['customerNumber','title','details','expires','active','createdAt'])
+    && request.resource.data.keys().hasOnly(['customerNumber','title','details','expires','active','createdAt'])
+    && request.resource.data.customerNumber is int && request.resource.data.customerNumber > 0
+    && request.resource.data.title is string && request.resource.data.title.size()>0 && request.resource.data.title.size()<=80
+    && request.resource.data.details is string && request.resource.data.details.size()>0 && request.resource.data.details.size()<=500
+    && request.resource.data.expires is string && (request.resource.data.expires == '' || request.resource.data.expires.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+    && request.resource.data.active == true && request.resource.data.createdAt == request.time;
+  allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']) && request.resource.data.active == false;
+  allow delete: if false;
+}
