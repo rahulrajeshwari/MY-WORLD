@@ -145,30 +145,75 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   addEventListener('pageshow',checkUpdate);
 }
 const installButton=$('install'),displayMode=window.matchMedia('(display-mode: standalone)');
-let installComplete=false,installBusy=false;
+let installComplete=false,installBusy=false,installWaitTimer;
+const installDialog=document.createElement('dialog');
+installDialog.id='mw-direct-install';
+installDialog.innerHTML='<form method="dialog"><button class="x" aria-label="Close">×</button><label>MY WORLD</label><h2 id="mw-install-title"></h2><p id="mw-install-status" role="status" aria-live="polite"></p><button id="mw-install-confirm" type="button" class="ok" hidden>Install App</button><button class="ok" type="submit" id="mw-install-close">Close</button></form>';
+document.body.appendChild(installDialog);
+const installStatus=$('mw-install-status'),installConfirm=$('mw-install-confirm');
 function mwIsInstalled(){return installComplete||displayMode.matches||navigator.standalone===true}
-function mwUpdateInstall(){installButton.hidden=mwIsInstalled()}
+function mwUpdateInstall(){
+  installButton.hidden=mwIsInstalled();
+  if(mwIsInstalled()&&installDialog.open)installDialog.close();
+}
+function mwInstallCopy(hi,en){return lang==='hi'?hi:en}
+function mwNativeReady(){return !!window.mwInstallEvent||typeof navigator.install==='function'}
+function mwShowInstallHelp(message,waiting=false){
+  clearTimeout(installWaitTimer);
+  $('mw-install-title').textContent=mwInstallCopy('MY WORLD ऐप इंस्टॉल करें','Install MY WORLD');
+  $('mw-install-close').textContent=mwInstallCopy('बंद करें','Close');
+  installConfirm.textContent=mwInstallCopy('ऐप इंस्टॉल करें','Install App');
+  installStatus.textContent=message;
+  installConfirm.hidden=!mwNativeReady();
+  if(!installDialog.open)installDialog.showModal();
+  if(waiting)installWaitTimer=setTimeout(()=>{
+    if(installDialog.open&&!mwNativeReady())installStatus.textContent=mwInstallCopy('इंस्टॉल की अनुमति अभी नहीं मिली। Chrome अपडेट करके इस पेज को सामान्य टैब में खोलें। अगर पहले से ऐप इंस्टॉल है, तो होम स्क्रीन से MY WORLD खोलें।','Installation is not ready yet. Update Chrome and open this page in a regular tab. If MY WORLD is already installed, open it from your home screen or apps.');
+  },35000);
+}
 mwUpdateInstall();
 displayMode.addEventListener?.('change',mwUpdateInstall);
+window.addEventListener('beforeinstallprompt',()=>{
+  if(installDialog.open){
+    clearTimeout(installWaitTimer);
+    installStatus.textContent=mwInstallCopy('ऐप तैयार है। नीचे इंस्टॉल बटन दबाएँ।','MY WORLD is ready. Tap Install App below.');
+    installConfirm.hidden=false;
+  }
+});
 window.addEventListener('appinstalled',()=>{installComplete=true;window.mwInstallEvent=null;mwUpdateInstall()});
-installButton.addEventListener('click',async()=>{
+installDialog.addEventListener('close',()=>clearTimeout(installWaitTimer));
+async function mwDirectInstall(){
   if(mwIsInstalled()||installBusy)return;
   const prompt=window.mwInstallEvent;
-  if(prompt){
-    installBusy=true;installButton.disabled=true;window.mwInstallEvent=null;
+  const modern=typeof navigator.install==='function';
+  if(prompt||modern){
+    installBusy=true;
+    installButton.disabled=installConfirm.disabled=true;
+    if(installDialog.open)installDialog.close();
     try{
-      await prompt.prompt();
-      const choice=await prompt.userChoice;
-      if(choice.outcome==='accepted'){installComplete=true;mwUpdateInstall()}
-    }catch{pop(lang==='hi'?'MY WORLD इंस्टॉल करें':'Install MY WORLD',lang==='hi'?'इंस्टॉलेशन अभी उपलब्ध नहीं है। ऐप को Chrome में फिर खोलें।':'Installation is not available right now. Reopen the app in Chrome.')}
-    finally{installBusy=false;installButton.disabled=false}
+      // Use the captured browser prompt on older browsers, or the Web Install API
+      // directly in the user's click handler when there is no captured event.
+      if(prompt){
+        window.mwInstallEvent=null;
+        await prompt.prompt();
+        const choice=await prompt.userChoice;
+        if(choice.outcome==='accepted'){installComplete=true;mwUpdateInstall()}
+      }else{
+        await navigator.install();
+        installComplete=true;mwUpdateInstall();
+      }
+    }catch(error){
+      if(error?.name!=='AbortError')mwShowInstallHelp(mwInstallCopy('ब्राउज़र ने अभी इंस्टॉल की अनुमति नहीं दी। Chrome का नवीनतम संस्करण और सामान्य टैब इस्तेमाल करें।','The browser has not allowed installation. Update Chrome and use a regular tab.'),false);
+    }finally{installBusy=false;installButton.disabled=installConfirm.disabled=false}
     return;
   }
   const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  pop(lang==='hi'?'MY WORLD इंस्टॉल करें':'Install MY WORLD',ios?
-    (lang==='hi'?'iPhone Safari में Share से Add to Home Screen चुनें। iPhone वेबसाइट से सीधे इंस्टॉल करने की अनुमति नहीं देता।':'On iPhone Safari, choose Share and Add to Home Screen. iOS does not support a direct website installation prompt.'):
-    (lang==='hi'?'इस वेबसाइट को Android के Chrome में खोलें। ब्राउज़र इंस्टॉलेशन की अनुमति दे तो इसी बटन से सीधे इंस्टॉल होगा। पहले से इंस्टॉल होने पर होम स्क्रीन से MY WORLD खोलें।':'Open this site in Android Chrome or desktop Chrome / Edge. When browser installation is available, this button opens the native installer directly. If already installed, open MY WORLD from your home screen or apps.'));
-});
+  const embedded=/; wv\)|FBAN|FBAV|Instagram|Line\//i.test(navigator.userAgent);
+  if(ios)mwShowInstallHelp(mwInstallCopy('iPhone में Safari की Share सुविधा से Add to Home Screen चुनें। सीधे वेबसाइट से इंस्टॉल करने का विकल्प iOS पर उपलब्ध नहीं है।','On iPhone use Safari Share, then Add to Home Screen. iOS does not offer direct web installation.'));
+  else if(embedded)mwShowInstallHelp(mwInstallCopy('यह लिंक ऐप के अंदर खुले ब्राउज़र में है। इसे सामान्य Chrome टैब में खोलकर Install App दबाएँ।','This is an in-app browser. Open this website in a regular Chrome tab and tap Install App.'));
+  else mwShowInstallHelp(mwInstallCopy('इंस्टॉलेशन तैयार हो रहा है। पहली बार Chrome को अनुमति देने में लगभग 30 सेकंड लग सकते हैं। पेज खुला रखें; तैयार होते ही यहाँ इंस्टॉल बटन दिखाई देगा।','Getting installation ready. Chrome may require about 30 seconds of first-time engagement. Keep this page open; the install button will appear here when ready.'),true);
+}
+installButton.addEventListener('click',mwDirectInstall);
+installConfirm.addEventListener('click',mwDirectInstall);
 
 // Informational RCoin value calculator. No wallet balance or issuance is simulated.
 const rcoinInput=document.getElementById('rcoin-input');
