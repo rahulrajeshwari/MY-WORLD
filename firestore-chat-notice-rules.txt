@@ -142,6 +142,101 @@ match /mwFeatureConfig/current {
    && request.resource.data.updatedAt == request.time;
 }
 
+
+// HeyWorld online social profiles. Display name and DP use the existing owner-only chat profile.
+function socialProfile(uid) {
+ return get(/databases/$(database)/documents/mwSocialProfiles/$(uid));
+}
+function approvedFollow(uid) {
+ let key = request.auth.uid + '~' + uid;
+ return exists(/databases/$(database)/documents/mwSocialConnections/$(key))
+   && get(/databases/$(database)/documents/mwSocialConnections/$(key)).data.status == 'accepted';
+}
+function canSeeSocial(uid) {
+ return verified() && exists(/databases/$(database)/documents/mwSocialProfiles/$(uid))
+   && (request.auth.uid == uid || socialProfile(uid).data.private == false || approvedFollow(uid));
+}
+function socialPhoto(p) {
+ return p is string && p.size() <= 140000
+   && p.matches('^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}
+ }
+}
+);
+}
+match /mwSocialProfiles/{uid} {
+ allow get: if verified();
+ allow list: if verified() && request.query.limit != null && request.query.limit <= 20;
+ allow create, update: if verified() && request.auth.uid == uid
+   && request.resource.data.keys().hasAll(['alias','bio','private','updatedAt'])
+   && request.resource.data.keys().hasOnly(['alias','bio','private','updatedAt'])
+   && request.resource.data.alias is string && request.resource.data.alias.matches('^[a-z0-9_]{4,24}
+ }
+}
+)
+   && get(/databases/$(database)/documents/mwMessengerProfiles/$(uid)).data.name == request.resource.data.alias
+   && request.resource.data.bio is string && request.resource.data.bio.size() <= 150
+   && request.resource.data.private is bool && request.resource.data.updatedAt == request.time;
+ allow delete: if false;
+}
+match /mwSocialConnections/{key} {
+ function participant() {return request.auth.uid == resource.data.from || request.auth.uid == resource.data.to;}
+ allow get: if verified() && (!exists(/databases/$(database)/documents/mwSocialConnections/$(key)) || participant() || resource.data.status == 'accepted');
+ allow list: if verified() && request.query.limit != null && request.query.limit <= 100
+   && (participant() || resource.data.status == 'accepted');
+ allow create: if verified()
+   && request.resource.data.keys().hasAll(['from','to','status','createdAt'])
+   && request.resource.data.keys().hasOnly(['from','to','status','createdAt'])
+   && request.resource.data.from == request.auth.uid
+   && request.resource.data.to is string && request.resource.data.to.matches('^[A-Za-z0-9_-]{1,128}
+ }
+}
+)
+   && request.resource.data.to != request.auth.uid
+   && key == request.auth.uid + '~' + request.resource.data.to
+   && exists(/databases/$(database)/documents/mwSocialProfiles/$(request.auth.uid))
+   && exists(/databases/$(database)/documents/mwSocialProfiles/$(request.resource.data.to))
+   && request.resource.data.status == (socialProfile(request.resource.data.to).data.private ? 'pending' : 'accepted')
+   && request.resource.data.createdAt == request.time;
+ allow update: if verified() && request.auth.uid == resource.data.to && resource.data.status == 'pending'
+   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+   && request.resource.data.status == 'accepted';
+ allow delete: if verified() && participant();
+}
+match /mwSocialPosts/{uid}/items/{post} {
+ function existsPost() {return exists(/databases/$(database)/documents/mwSocialPosts/$(uid)/items/$(post));}
+ allow get: if canSeeSocial(uid);
+ allow list: if canSeeSocial(uid) && request.query.limit != null && request.query.limit <= 30;
+ allow create: if verified() && request.auth.uid == uid
+   && exists(/databases/$(database)/documents/mwSocialProfiles/$(uid))
+   && request.resource.data.keys().hasAll(['photo','caption','createdAt'])
+   && request.resource.data.keys().hasOnly(['photo','caption','createdAt'])
+   && socialPhoto(request.resource.data.photo)
+   && request.resource.data.caption is string && request.resource.data.caption.size() <= 500
+   && request.resource.data.createdAt == request.time;
+ allow update: if false;
+ allow delete: if verified() && request.auth.uid == uid;
+ match /likes/{liker} {
+   allow get: if canSeeSocial(uid) && existsPost();
+   allow list: if canSeeSocial(uid) && existsPost() && request.query.limit != null && request.query.limit <= 100;
+   allow create: if canSeeSocial(uid) && existsPost() && request.auth.uid == liker
+     && request.resource.data.keys().hasAll(['createdAt']) && request.resource.data.keys().hasOnly(['createdAt'])
+     && request.resource.data.createdAt == request.time;
+   allow update: if false;
+   allow delete: if verified() && request.auth.uid == liker;
+ }
+ match /comments/{comment} {
+   allow get: if canSeeSocial(uid) && existsPost();
+   allow list: if canSeeSocial(uid) && existsPost() && request.query.limit != null && request.query.limit <= 30;
+   allow create: if canSeeSocial(uid) && existsPost()
+     && request.resource.data.keys().hasAll(['author','text','createdAt'])
+     && request.resource.data.keys().hasOnly(['author','text','createdAt'])
+     && request.resource.data.author == request.auth.uid
+     && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 300
+     && request.resource.data.createdAt == request.time;
+   allow update: if false;
+   allow delete: if verified() && (request.auth.uid == uid || request.auth.uid == resource.data.author);
+ }
+}
  match /{document=**} {allow read,write: if false;}
  }
 }
