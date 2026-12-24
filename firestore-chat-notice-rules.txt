@@ -7,9 +7,22 @@ service cloud.firestore {
  allow get: if verified();
  // Verified users may discover registered User IDs, at most 10 per request.
  allow list: if verified() && request.query.limit != null && request.query.limit <= 10;
- allow create: if verified() && name.matches('^[a-z0-9_]{4,24}$') && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+ allow create: if verified() && name.matches('^[a-z0-9_]{4,24}$') && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid
+   && getAfter(/databases/$(database)/documents/mwMessengerProfiles/$(request.auth.uid)).data.name == name;
+ }
+ match /mwMessengerProfiles/{uid} {
+   allow get: if verified();
+   allow list, update, delete: if false;
+   allow create: if verified() && request.auth.uid == uid
+     && request.resource.data.keys().hasAll(['name'])
+     && request.resource.data.keys().hasOnly(['name'])
+     && request.resource.data.name is string
+     && request.resource.data.name.matches('^[a-z0-9_]{4,24}$')
+     && getAfter(/databases/$(database)/documents/mwUsernames/$(request.resource.data.name)).data.uid == uid;
  }
  match /mwChats/{room} {
+ // Inbox query must be restricted to the requesting member and limited.
+ allow list: if verified() && request.auth.uid in resource.data.members && request.query.limit != null && request.query.limit <= 30;
  allow get: if verified() && (!exists(/databases/$(database)/documents/mwChats/$(room)) || request.auth.uid in resource.data.members);
  allow create: if verified() && request.resource.data.keys().hasOnly(['members']) && request.resource.data.members is list && request.resource.data.members.size()==2 && request.resource.data.members[0] is string && request.resource.data.members[1] is string && request.resource.data.members[0]!=request.resource.data.members[1] && request.auth.uid in request.resource.data.members;
  match /messages/{id} {
