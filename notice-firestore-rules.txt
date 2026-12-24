@@ -1,0 +1,23 @@
+// Merge this match block inside your existing match /databases/{database}/documents.
+// Do not replace existing rules. Ensure no broad overlapping allow grants writes.
+// Assign the custom claim noticePublisher: true only to your owner Office account;
+// that account must also have officeAdmin: true. Preserve existing claims.
+// Public data is intentionally readable without signing in; never include private data.
+match /mwNotices/current {
+  function publisher() {
+    return request.auth != null && request.auth.token.officeAdmin == true
+      && request.auth.token.noticePublisher == true;
+  }
+  allow get: if true;
+  allow list: if false;
+  allow create, update: if publisher()
+    && request.resource.data.keys().hasAll(['title','message','kind','updatedAt'])
+    && request.resource.data.keys().hasOnly(['title','message','kind','updatedAt'])
+    && request.resource.data.title is string
+    && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+    && request.resource.data.message is string
+    && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 500
+    && request.resource.data.kind in ['general','important','offer']
+    && request.resource.data.updatedAt == request.time;
+  allow delete: if publisher();
+}
