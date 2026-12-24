@@ -79,7 +79,7 @@ service cloud.firestore {
  && (!exists(/databases/$(database)/documents/mwCounters/customers) ? request.resource.data.number == 1 : request.resource.data.number == get(/databases/$(database)/documents/mwCounters/customers).data.last + 1);
 }
 match /mwCounters/customers {
- allow get: if request.auth != null && request.auth.token.email_verified == true;
+ allow get: if verified() || memberStatsOwner();
  allow list, delete: if false;
  allow create, update: if request.auth != null && request.auth.token.email_verified == true
  && request.resource.data.keys().hasOnly(['last','uid'])
@@ -236,6 +236,42 @@ match /mwSocialPosts/{uid}/items/{post} {
    allow update: if false;
    allow delete: if verified() && (request.auth.uid == uid || request.auth.uid == resource.data.author);
  }
+}
+
+// Only an aggregate count is public; no account UID or email is exposed in the public document.
+function memberStatsOwner() {
+ return request.auth != null && request.auth.uid == '6diI20K493adj4QjSvBGb30fRpg1';
+}
+function actualMemberCount() {
+ return exists(/databases/$(database)/documents/mwCounters/customers)
+   ? get(/databases/$(database)/documents/mwCounters/customers).data.last : 0;
+}
+function countIsPublic() {
+ return exists(/databases/$(database)/documents/mwPublicMemberStats/settings)
+   && get(/databases/$(database)/documents/mwPublicMemberStats/settings).data.enabled == true;
+}
+match /mwPublicMemberStats/settings {
+ allow get: if true;
+ allow list, delete: if false;
+ allow create, update: if memberStatsOwner()
+   && request.resource.data.keys().hasAll(['enabled','updatedAt'])
+   && request.resource.data.keys().hasOnly(['enabled','updatedAt'])
+   && request.resource.data.enabled is bool
+   && request.resource.data.updatedAt == request.time;
+}
+match /mwPublicMemberStats/total {
+ function validCount() {
+  return (verified() || memberStatsOwner())
+   && request.resource.data.keys().hasAll(['count','updatedAt'])
+   && request.resource.data.keys().hasOnly(['count','updatedAt'])
+   && request.resource.data.count is int && request.resource.data.count >= 0
+   && request.resource.data.count == actualMemberCount()
+   && request.resource.data.updatedAt == request.time;
+ }
+ allow get: if verified() || memberStatsOwner() || countIsPublic();
+ allow list, delete: if false;
+ allow create: if validCount();
+ allow update: if validCount() && request.resource.data.count > resource.data.count;
 }
  match /{document=**} {allow read,write: if false;}
  }
