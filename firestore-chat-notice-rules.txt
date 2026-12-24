@@ -63,7 +63,7 @@ service cloud.firestore {
      && !('seenAt' in resource.data)
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenAt'])
      && request.resource.data.seenAt == request.time;
-   allow delete: if false;
+   allow delete: if member(room) && resource.data.sender == request.auth.uid;
  }
  }
 
