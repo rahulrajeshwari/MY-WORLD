@@ -37,11 +37,12 @@ function notify(t){const d=document.createElement('div');d.setAttribute('role','
 function recordUpgrade(id,t,total,announce){
  try{const k='mw-elite-upgrades-'+id,rows=JSON.parse(localStorage.getItem(k)||'[]');if(rows[0]?.tier!==t.id){rows.unshift({tier:t.id,total,date:new Date().toISOString()});localStorage.setItem(k,JSON.stringify(rows.slice(0,25)));if(announce)notify(t)}}catch{}
 }
-function levels(){return '<div class="mw-elite-TierList">'+tiers.map(t=>'<div class="mw-elite-tier"><b style="color:'+t.color+'">'+t.symbol+' '+t.name+'</b><span>'+fmt(t.min)+'+ RC · '+t.rate+'×</span></div>').join('')+'</div>'}
+function emblem(t){return './elite-logos/'+t.id+'.png'}
+function levels(){return '<div class="mw-elite-TierList">'+tiers.map(t=>'<div class="mw-elite-tier"><b style="color:'+t.color+'"><img class="mw-elite-mini-logo" src="'+emblem(t)+'" alt=""> '+t.name+'</b><span>'+fmt(t.min)+'+ RC · '+t.rate+'×</span></div>').join('')+'</div>'}
 function offerMarkup(){return '<h2 style="font-size:19px;margin:20px 0 8px">Your personal offers</h2><p style="color:#53647d;font-size:14px">'+safeText(offerState)+'</p>'+offers.map(o=>'<article class="mw-elite-offer"><h3>'+safeText(o.title)+'</h3><p>'+safeText(o.details)+'</p>'+(o.expires?'<small>Valid through '+safeText(o.expires)+'</small>':'')+'</article>').join('')}
 function card(t,total,balance,full){
  const n=tiers[tiers.indexOf(t)+1],pct=n?Math.max(0,Math.min(100,100*(total-t.min)/(n.min-t.min))):100;
- return '<div class="mw-elite" style="--elite:'+t.color+'"><div class="mw-elite-title">MY WORLD ELITE</div><div class="mw-elite-row"><span class="mw-elite-symbol" aria-hidden="true">'+t.symbol+'</span><div><div class="mw-elite-name">'+t.name.toUpperCase()+' MEMBER</div><div class="mw-elite-sub">'+t.priority+' · Demo membership</div></div></div><div class="mw-elite-stats"><div><span class="mw-elite-sub">Lifetime earned</span><b>'+fmt(total)+' RC</b></div><div><span class="mw-elite-sub">Activity reward</span><b>'+t.rate+'×</b></div></div><div class="mw-elite-track" role="progressbar" aria-label="Membership progress" aria-valuenow="'+Math.round(pct)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div><div class="mw-elite-sub">'+(n?fmt(Math.max(0,n.min-total))+' RC to '+n.name:'Highest membership level')+'</div><p class="mw-elite-sub">Demo points on this browser. No automatic cash, discount or verified service entitlement.</p>'+(full?levels():'<a href="./rcoin-wallet.html#mw-elite-wallet">View membership &amp; offers</a>')+'</div>';
+ return '<div class="mw-elite" style="--elite:'+t.color+'"><div class="mw-elite-title">MY WORLD ELITE</div><div class="mw-elite-row"><span class="mw-elite-symbol"><img src="'+emblem(t)+'" alt="'+t.name+' membership logo"></span><div><div class="mw-elite-name">'+t.name.toUpperCase()+' MEMBER</div><div class="mw-elite-sub">'+t.priority+' · Demo membership</div></div></div><div class="mw-elite-stats"><div><span class="mw-elite-sub">Lifetime earned</span><b>'+fmt(total)+' RC</b></div><div><span class="mw-elite-sub">Activity reward</span><b>'+t.rate+'×</b></div></div><div class="mw-elite-track" role="progressbar" aria-label="Membership progress" aria-valuenow="'+Math.round(pct)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div><div class="mw-elite-sub">'+(n?fmt(Math.max(0,n.min-total))+' RC to '+n.name:'Highest membership level')+'</div><p class="mw-elite-sub">Demo points on this browser. No automatic cash, discount or verified service entitlement.</p>'+(full?levels():'<a href="./rcoin-wallet.html#mw-elite-wallet">View membership &amp; offers</a>')+'</div>';
 }
 export function renderElite(id,balance){
  setup();coinBalance=Number(balance)||0;const total=id?lifetime(id,coinBalance):0,t=tierFor(total,tiers);
@@ -51,6 +52,14 @@ export function renderElite(id,balance){
  const profile=get('mw-account-card'),social=get('mw-elite-social'),wallet=get('mw-elite-wallet'),account=get('mw-elite-account'),side=get('mw-elite-side');
  const frameEls=[get('mw-account-photo'),get('mw-account-initial'),get('profile'),get('avatar')].filter(Boolean);
  for(const e of frameEls){e.classList.toggle('mw-elite-frame',!!id);if(id)e.style.setProperty('--elite-profile',t.color);else e.style.removeProperty('--elite-profile')}
+ const emblemHosts=[get('mw-elite-account-avatar'),get('mw-elite-social-avatar'),get('profile')].filter(Boolean);
+ for(const host of emblemHosts){
+   host.classList.toggle('mw-elite-emblem-host',!!id);
+   if(id){host.style.setProperty('--elite-emblem','url("./elite-logos/'+t.id+'.png")');host.title=t.name+' Member · MY WORLD ELITE';}
+   else{host.style.removeProperty('--elite-emblem');host.removeAttribute('title');}
+ }
+ const topProfile=get('profile');if(topProfile)topProfile.setAttribute('aria-label',id?'Account – '+t.name+' Member (demo)':'Account');
+
  if(profile){profile.style.borderColor=id?t.color:'#dce6f5';profile.style.boxShadow=id?'0 0 15px '+t.color+'44':''}
  if(account)account.innerHTML=id?card(t,total,coinBalance,false):'';
  if(social)social.innerHTML=id?'<span class="mw-elite-badge" style="--elite-profile:'+t.color+'">'+t.symbol+' '+t.name.toUpperCase()+' MEMBER</span>':'';
