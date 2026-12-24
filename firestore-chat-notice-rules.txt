@@ -107,6 +107,24 @@ match /mwNotices/current {
 }
 
 
+// Global MY WORLD Feature Control — public status, only owner can publish.
+match /mwFeatureConfig/current {
+ function owner(){return request.auth != null && request.auth.uid == '6diI20K493adj4QjSvBGb30fRpg1';}
+ function validStates(s) {
+  return s is list && s.size() <= 81 && s.toSet().size() == s.size()
+    && s.hasOnly(['shopping', 'recharge', 'dth', 'finance', 'retailer', 'support', 'notice', 'rcoin-wallet', 'refer', 'creator-studio', 'my-snap', 'my-world-news', 'explore-ahmedabad', 'kg-price-calculator', 'game', 'rajeshwar-mobile-run', 'hill-car-racing', 'rahul-confuse', 'rds-x', 'rahul-fruit-ninja-x', 'r-ludo', 'color-master', 'rahul-vs-kishan', 'r-1100', 'daily-spin', 'prank-fun', 'learning', 'learn-english', 'english-gujarati', 'english-academy', 'computer-academy', 'mobile-repair-academy', 'kids-zone', 'hindi-pathshala', 'social-zone', 'social', 'messenger', 'do-ajnabi', 'captions', 'instagram-story-songs', 'ai-chat', 'business-tools', 'smart-billing', 'credit-book', 'customer-khata', 'business-progress', 'daily-budget-planner', 'daily-income-expense', 'upi-voice-alert', 'karz-mukti', 'service-zone', 'repair', 'doorstep-service', 'review', 'warranty-card', 'mobile-exchange', 'cover-finder', 'open-account', 'pan-card', 'creative-zone', 'resume-biodata', 'passport-photo', 'smart-pdf', 'digital-visiting-card', 'marketing-poster', 'couple-congratulations', 'my-arts-painting', 'my-arts-mehandi', 'lifestyle-zone', 'gym-workout', 'daily-steps', 'motivational-shorts', 'gord-darsan', 'green-india', 'proud-india', 'rail-sathi', 'emergency-hospital', 'government-zone', 'government-housing', 'upcoming-services', 'new-version-update']);
+ }
+ allow get: if true;
+ allow list, delete: if false;
+ allow create, update: if owner()
+   && request.resource.data.keys().hasAll(['hidden','maintenance','updatedAt'])
+   && request.resource.data.keys().hasOnly(['hidden','maintenance','updatedAt'])
+   && validStates(request.resource.data.hidden)
+   && validStates(request.resource.data.maintenance)
+   && !request.resource.data.hidden.hasAny(request.resource.data.maintenance)
+   && request.resource.data.updatedAt == request.time;
+}
+
  match /{document=**} {allow read,write: if false;}
  }
 }
